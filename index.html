@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>متجر - Profiles only</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Segoe UI, Tahoma, Verdana; background:linear-gradient(135deg,#667eea,#764ba2);min-height:100vh;padding:20px;color:#222}
+.container{max-width:1200px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.15)}
+header{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;padding:18px 24px;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:20px;font-weight:700;display:flex;gap:8px;align-items:center}
+.header-actions{display:flex;gap:12px;align-items:center}
+.btn{padding:8px 16px;border-radius:20px;border:0;cursor:pointer;font-weight:700}
+.btn-primary{background:#fff;color:#667eea}
+.btn-success{background:#2ecc71;color:#fff}
+.btn-danger{background:#e74c3c;color:#fff}
+.products-section{padding:24px}
+.products-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
+.product-card{background:#fff;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.06);overflow:hidden}
+.product-image{width:100%;height:180px;object-fit:cover;background:#f0f0f0}
+.product-info{padding:12px}
+.product-title{font-weight:700;margin-bottom:6px}
+.product-price{color:#667eea;font-weight:800}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);align-items:center;justify-content:center;z-index:999}
+.modal.active{display:flex}
+.modal-content{background:#fff;padding:18px;border-radius:12px;min-width:320px;max-width:520px}
+.form-group{margin-bottom:10px}
+input,textarea,select{width:100%;padding:10px;border:1px solid #ddd;border-radius:8px}
+.cart-sidebar{position:fixed;left:-380px;top:0;width:360px;height:100vh;background:#fff;box-shadow:4px 0 18px rgba(0,0,0,.12);transition:left .25s;padding:12px;z-index:998;overflow-y:auto}
+.cart-sidebar.active{left:0}
+.cart-item{display:flex;gap:10px;padding:8px;border-radius:8px;background:#fafafa;margin-bottom:8px;align-items:center}
+.cart-item-controls{display:flex;gap:6px;align-items:center}
+.cart-item-controls button{padding:4px 8px;border:0;background:#667eea;color:#fff;border-radius:4px;cursor:pointer}
+small.muted{color:#666}
+.dashboard{display:none;padding:18px}
+.dashboard.active{display:block}
+.table{width:100%;border-collapse:collapse}
+.table th{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;padding:10px;text-align:right}
+.table td{padding:10px;border-bottom:1px solid #eee}
+@media(max-width:720px){.products-grid{grid-template-columns:1fr}.cart-sidebar{width:100%;left:-100%}}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo">🛍️ <span>متجري</span></div>
+    <div class="header-actions">
+      <div id="guestSection">
+        <button class="btn btn-primary" onclick="openModal('login')">تسجيل دخول</button>
+        <button class="btn btn-primary" onclick="openModal('signup')">حساب جديد</button>
+      </div>
+      <div id="userSection" style="display:none;align-items:center;gap:8px">
+        <div style="background:rgba(255,255,255,.12);padding:6px 12px;border-radius:16px;display:flex;gap:8px;align-items:center">
+          <strong id="userName"></strong> <small id="userRole" class="muted"></small>
+        </div>
+        <button class="btn btn-success" onclick="logout()">تسجيل خروج</button>
+      </div>
+      <div style="cursor:pointer" onclick="toggleCart()">🛒 <span id="cartCount">0</span></div>
+    </div>
+  </header>
+
+  <div id="mainSection" class="products-section">
+    <h2 style="text-align:center;margin-bottom:12px">المنتجات المتاحة</h2>
+    <div id="productsGrid" class="products-grid"></div>
+  </div>
+
+  <div id="sellerDashboard" class="dashboard">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3>لوحة البائع</h3>
+      <div>
+        <button class="btn btn-success" onclick="openModal('addProduct')">إضافة منتج</button>
+        <button class="btn" onclick="loadSellerProducts()">تحديث</button>
+      </div>
+    </div>
+    <div id="sellerProductsList"></div>
+  </div>
+
+  <div id="adminDashboard" class="dashboard">
+    <h3>لوحة المدير</h3>
+    <div style="margin-top:12px">
+      <h4>المستخدمين</h4>
+      <div id="adminUsersList"></div>
+      <h4 style="margin-top:12px">المنتجات</h4>
+      <div id="adminProductsList"></div>
+    </div>
+  </div>
+</div>
+
+<div id="cartSidebar" class="cart-sidebar">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+    <strong>السلة</strong>
+    <button onclick="toggleCart()" style="border:0;background:none;font-size:20px;cursor:pointer">×</button>
+  </div>
+  <div id="cartItems"></div>
+  <div style="margin-top:12px">
+    <div style="display:flex;justify-content:space-between"><strong>المجموع</strong><strong id="cartTotal">0 ج.م</strong></div>
+    <button class="btn btn-success" style="width:100%;margin-top:10px" onclick="completeOrder()">إتمام الطلب</button>
+  </div>
+</div>
+
+<div id="signupModal" class="modal"><div class="modal-content">
+  <h3>تسجيل حساب جديد</h3>
+  <form id="signupForm" onsubmit="handleSignup(event)">
+    <div class="form-group"><label>الاسم</label><input id="signupName" required></div>
+    <div class="form-group"><label>البريد</label><input id="signupEmail" type="email" required></div>
+    <div class="form-group"><label>كلمة المرور</label><input id="signupPassword" type="password" required minlength="4"></div>
+    <div class="form-group"><label>الدور</label><select id="signupRole"><option value="customer">عميل</option><option value="seller">بائع</option></select></div>
+    <div style="display:flex;gap:8px"><button class="btn btn-success" type="submit">تسجيل</button><button type="button" class="btn" onclick="closeModal('signupModal')">إلغاء</button></div>
+  </form>
+</div></div>
+
+<div id="loginModal" class="modal"><div class="modal-content">
+  <h3>تسجيل الدخول</h3>
+  <form id="loginForm" onsubmit="handleLogin(event)">
+    <div class="form-group"><label>البريد</label><input id="loginEmail" type="email" required></div>
+    <div class="form-group"><label>كلمة المرور</label><input id="loginPassword" type="password" required></div>
+    <div style="display:flex;gap:8px"><button class="btn btn-primary" type="submit">دخول</button><button type="button" class="btn" onclick="closeModal('loginModal')">إلغاء</button></div>
+  </form>
+</div></div>
+
+<div id="addProductModal" class="modal"><div class="modal-content">
+  <h3 id="addProductTitle">إضافة منتج</h3>
+  <form id="productForm" onsubmit="handleAddProduct(event)">
+    <input type="hidden" id="editingId">
+    <div class="form-group"><label>اسم المنتج</label><input id="productTitle" required></div>
+    <div class="form-group"><label>الوصف</label><textarea id="productDescription" rows="3"></textarea></div>
+    <div class="form-group"><label>السعر</label><input id="productPrice" type="number" step="0.01" required></div>
+    <div class="form-group"><label>صورة (اختياري)</label><input id="productImage" type="file" accept="image/*"></div>
+    <div style="display:flex;gap:8px"><button class="btn btn-success" type="submit">حفظ</button><button type="button" class="btn" onclick="closeModal('addProductModal')">إلغاء</button></div>
+  </form>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = 'https://glkiubqapbnolrggajvl.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdsa2l1YnFhcGJub2xyZ2dhanZsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjUyOTAyODMsImV4cCI6MjA4MDg2NjI4M30._m7J8-dEs0FHwvGSHYnCHi-bhCIz8Aa80tOyB6Bx9Jw';
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUser = null;
+let currentRole = null;
+let cart = [];
+
+function openModal(id){ document.getElementById(id+'Modal').classList.add('active'); }
+function closeModal(id){ document.getElementById(id).classList.remove('active'); }
+
+function loadUserFromStorage(){
+  const s = localStorage.getItem('user');
+  if (!s) return;
+  try{
+    const u = JSON.parse(s);
+    currentUser = u;
+    currentRole = u.role;
+    document.getElementById('guestSection').style.display='none';
+    document.getElementById('userSection').style.display='flex';
+    document.getElementById('userName').innerText = u.name;
+    document.getElementById('userRole').innerText = '('+u.role+')';
+    document.getElementById('mainSection').style.display = (u.role === 'customer' || u.role==='admin') ? 'block' : 'none';
+    document.getElementById('sellerDashboard').style.display = u.role==='seller' ? 'block' : 'none';
+    document.getElementById('adminDashboard').style.display = u.role==='admin' ? 'block' : 'none';
+  }catch(e){ console.error(e); }
+}
+
+async function handleSignup(e){
+  e.preventDefault();
+  const name = document.getElementById('signupName').value.trim();
+  const email = document.getElementById('signupEmail').value.trim().toLowerCase();
+  const password = document.getElementById('signupPassword').value;
+  const role = document.getElementById('signupRole').value;
+
+  if(!name||!email||!password){ alert('املأ جميع الحقول'); return; }
+
+  try{
+    const { data, error } = await supabase.from('users').insert([{ name, email, password, role }]).select().single();
+    if (error) { console.error(error); alert('خطأ: ' + (error.message||JSON.stringify(error))); return; }
+
+    localStorage.setItem('user', JSON.stringify(data));
+    currentUser = data;
+    loadUserFromStorage();
+    closeModal('signupModal');
+    alert('تم إنشاء الحساب بنجاح');
+    await refreshAll();
+  }catch(err){ console.error(err); alert('حدث خطأ داخلي'); }
+}
+
+async function handleLogin(e){
+  e.preventDefault();
+  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+  const password = document.getElementById('loginPassword').value;
+  if(!email||!password){ alert('املأ الحقول'); return; }
+
+  const { data, error } = await supabase.from('users').select('*').eq('email', email).eq('password', password).maybeSingle();
+  if (error || !data){ alert('البريد أو كلمة المرور خاطئة'); return; }
+
+  localStorage.setItem('user', JSON.stringify(data));
+  currentUser = data;
+  loadUserFromStorage();
+  closeModal('loginModal');
+  
+  // ✅ تحميل السلة من Supabase بعد تسجيل الدخول
+  await loadCartFromDB();
+  await refreshAll();
+  alert('تم تسجيل الدخول');
+}
+
+function logout(){
+  localStorage.removeItem('user');
+  currentUser = null;
+  cart = [];
+  location.reload();
+}
+
+// ========== وظائف السلة الجديدة ==========
+
+// ✅ تحميل السلة من قاعدة البيانات
+async function loadCartFromDB() {
+  if (!currentUser) return;
+  
+  try {
+    const { data, error } = await supabase
+      .from('cart')
+      .select(`
+        id,
+        product_id,
+        quantity,
+        products (id, title, price, image_url)
+      `)
+      .eq('user_id', currentUser.id);
+
+    if (error) throw error;
+
+    cart = (data || []).map(item => ({
+      cartItemId: item.id,
+      id: item.product_id,
+      title: item.products.title,
+      price: item.products.price,
+      image: item.products.image_url,
+      qty: item.quantity
+    }));
+
+    renderCart();
+  } catch (err) {
+    console.error('خطأ في تحميل السلة:', err);
+  }
+}
+
+// ✅ إضافة منتج للسلة (يحفظ في DB مباشرة)
+async function addToCart(productId, title, price, image) {
+  if (!currentUser) {
+    alert('يجب تسجيل الدخول أولاً');
+    return;
+  }
+
+  try {
+    // التحقق إذا المنتج موجود بالفعل
+    const { data: existing } = await supabase
+      .from('cart')
+      .select('*')
+      .eq('user_id', currentUser.id)
+      .eq('product_id', productId)
+      .maybeSingle();
+
+    if (existing) {
+      // ✅ زيادة الكمية
+      const { error } = await supabase
+        .from('cart')
+        .update({ quantity: existing.quantity + 1 })
+        .eq('id', existing.id);
+
+      if (error) throw error;
+    } else {
+      // ✅ إضافة منتج جديد
+      const { error } = await supabase
+        .from('cart')
+        .insert([{
+          user_id: currentUser.id,
+          product_id: productId,
+          quantity: 1
+        }]);
+
+      if (error) throw error;
+    }
+
+    // إعادة تحميل السلة
+    await loadCartFromDB();
+    alert('تمت الإضافة للسلة ✓');
+  } catch (err) {
+    console.error('خطأ في إضافة المنتج:', err);
+    alert('حدث خطأ أثناء الإضافة');
+  }
+}
+
+// ✅ تعديل الكمية
+async function updateCartQty(cartItemId, newQty) {
+  if (newQty < 1) {
+    await removeFromCart(cartItemId);
+    return;
+  }
+
+  try {
+    const { error } = await supabase
+      .from('cart')
+      .update({ quantity: newQty })
+      .eq('id', cartItemId);
+
+    if (error) throw error;
+    await loadCartFromDB();
+  } catch (err) {
+    console.error('خطأ في تحديث الكمية:', err);
+  }
+}
+
+// ✅ حذف منتج من السلة
+async function removeFromCart(cartItemId) {
+  try {
+    const { error } = await supabase
+      .from('cart')
+      .delete()
+      .eq('id', cartItemId);
+
+    if (error) throw error;
+    await loadCartFromDB();
+  } catch (err) {
+    console.error('خطأ في حذف المنتج:', err);
+  }
+}
+
+// ✅ عرض السلة
+function renderCart() {
+  const box = document.getElementById('cartItems');
+  const totalElem = document.getElementById('cartTotal');
+  const count = document.getElementById('cartCount');
+  
+  box.innerHTML = '';
+  let sum = 0;
+
+  if (cart.length === 0) {
+    box.innerHTML = '<p style="text-align:center;color:#999;padding:20px">السلة فارغة</p>';
+  } else {
+    cart.forEach(item => {
+      sum += item.price * item.qty;
+      box.innerHTML += `
+        <div class="cart-item">
+          <img src="${item.image || 'https://via.placeholder.com/80'}" style="width:56px;height:56px;object-fit:cover;border-radius:6px">
+          <div style="flex:1">
+            <strong>${escapeHtml(item.title)}</strong>
+            <div>${Number(item.price).toFixed(2)} ج.م</div>
+          </div>
+          <div class="cart-item-controls">
+            <button onclick="updateCartQty('${item.cartItemId}', ${item.qty - 1})">-</button>
+            <span style="padding:0 8px">${item.qty}</span>
+            <button onclick="updateCartQty('${item.cartItemId}', ${item.qty + 1})">+</button>
+            <button onclick="removeFromCart('${item.cartItemId}')" style="background:#e74c3c">🗑️</button>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  totalElem.innerText = Number(sum).toFixed(2) + ' ج.م';
+  count.innerText = cart.reduce((s, i) => s + i.qty, 0);
+}
+
+function toggleCart() { 
+  document.getElementById('cartSidebar').classList.toggle('active'); 
+}
+
+async function completeOrder() { 
+  if (cart.length === 0) {
+    alert('السلة فارغة');
+    return;
+  }
+  
+  // يمكنك هنا إضافة منطق حفظ الطلب في جدول orders
+  alert('تم إتمام الطلب بنجاح ✓'); 
+  
+  // تفريغ السلة
+  try {
+    await supabase.from('cart').delete().eq('user_id', currentUser.id);
+    await loadCartFromDB();
+  } catch(err) {
+    console.error(err);
+  }
+}
+
+// ========== باقي الوظائف ==========
+
+async function loadProducts(){
+  const grid = document.getElementById('productsGrid');
+  grid.innerHTML = '<p style="text-align:center;color:#666">جاري التحميل...</p>';
+  const { data, error } = await supabase.from('products').select('*').order('created_at',{ascending:false});
+  if (error){ console.error(error); grid.innerHTML = '<p style="text-align:center;color:#c00">خطأ في تحميل المنتجات</p>'; return; }
+  if (!data || data.length===0){ grid.innerHTML = '<p style="text-align:center;color:#666">لا توجد منتجات بعد</p>'; return; }
+
+  grid.innerHTML = '';
+  data.forEach(p=>{
+    const canEdit = currentUser && (currentUser.role==='admin' || (currentUser.role==='seller' && currentUser.id===p.seller_id));
+    grid.innerHTML += `
+      <div class="product-card">
+        <img class="product-image" src="${p.image_url || 'https://via.placeholder.com/600x400'}" alt="">
+        <div class="product-info">
+          <div class="product-title">${escapeHtml(p.title)}</div>
+          <div style="font-size:13px;color:#666;margin:8px 0">${escapeHtml(p.description||'')}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="product-price">${Number(p.price).toFixed(2)} ج.م</div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-primary" onclick="addToCart('${p.id}','${escapeJs(p.title)}',${Number(p.price)},'${p.image_url||''}')">أضف للسلة</button>
+              ${canEdit?`<button class="btn" onclick="startEditProduct('${p.id}')">تعديل</button><button class="btn btn-danger" onclick="deleteProduct('${p.id}')">حذف</button>`:''}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  });
+}
+
+function escapeHtml(s){ if(!s) return ''; return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escapeJs(s){ if(!s) return ''; return s.replace(/'/g,"\\'").replace(/\"/g,'\\"').replace(/\n/g,'\\n'); }
+
+async function handleAddProduct(e){
+  e.preventDefault();
+  if(!currentUser){ alert('يجب تسجيل الدخول كبائع لإضافة منتجات'); return; }
+  if(currentUser.role!=='seller' && currentUser.role!=='admin'){ alert('فقط البائعين أو الأدمن يمكنهم إضافة منتجات'); return; }
+
+  const title = document.getElementById('productTitle').value.trim();
+  const description = document.getElementById('productDescription').value.trim();
+  const price = parseFloat(document.getElementById('productPrice').value) || 0;
+  const file = document.getElementById('productImage').files[0];
+  const editingId = document.getElementById('editingId').value || null;
+
+  let imageUrl = null;
+  try {
+    if (file) {
+      const ext = file.name.split('.').pop();
+      const name = `${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+      const { error: uploadErr } = await supabase.storage.from('products').upload(name, file);
+      if (uploadErr) throw uploadErr;
+      const { data: pu } = supabase.storage.from('products').getPublicUrl(name);
+      imageUrl = pu.publicUrl;
+    }
+
+    if (editingId) {
+      const updates = { title, description, price };
+      if (imageUrl) updates.image_url = imageUrl;
+      const { error } = await supabase.from('products').update(updates).eq('id', editingId);
+      if (error) throw error;
+      alert('تم تحديث المنتج');
+    } else {
+      const { error } = await supabase.from('products').insert([{
+        seller_id: currentUser.id,
+        title, description, price, image_url: imageUrl
+      }]);
+      if (error) throw error;
+      alert('تم إضافة المنتج');
+    }
+
+    closeModal('addProductModal');
+    document.getElementById('productForm').reset();
+    await refreshAll();
+  } catch(err){ console.error(err); alert('خطأ أثناء حفظ المنتج'); }
+}
+
+async function startEditProduct(id){
+  const { data, error } = await supabase.from('products').select('*').eq('id', id).maybeSingle();
+  if (error || !data){ alert('لم أجد المنتج'); return; }
+  if (!(currentUser.role==='admin' || currentUser.id===data.seller_id)){ alert('ليس لديك صلاحية التعديل'); return; }
+  document.getElementById('editingId').value = data.id;
+  document.getElementById('productTitle').value = data.title;
+  document.getElementById('productDescription').value = data.description || '';
+  document.getElementById('productPrice').value = data.price || 0;
+  document.getElementById('addProductTitle').innerText = 'تعديل المنتج';
+  openModal('addProduct');
+}
+
+async function deleteProduct(id){
+  if(!confirm('هل تريد حذف المنتج؟')) return;
+  const { error } = await supabase.from('products').delete().eq('id', id);
+  if (error){ console.error(error); alert('خطأ أثناء الحذف'); return; }
+  alert('تم الحذف');
+  await refreshAll();
+}
+
+async function loadSellerProducts(){
+  if(!currentUser) return;
+  const { data, error } = await supabase.from('products').select('*').eq('seller_id', currentUser.id).order('created_at',{ascending:false});
+  const c = document.getElementById('sellerProductsList');
+  if (error){ c.innerHTML = '<p class="muted">خطأ</p>'; return; }
+  if (!data || data.length===0){ c.innerHTML = '<p class="muted">لم تقم بإضافة منتجات بعد</p>'; return; }
+  c.innerHTML = '<table class="table"><thead><tr><th>المنتج</th><th>السعر</th><th>تاريخ</th><th>إجراءات</th></tr></thead><tbody>' +
+    data.map(p=>`<tr><td>${escapeHtml(p.title)}</td><td>${Number(p.price).toFixed(2)}</td><td>${new Date(p.created_at).toLocaleDateString()}</td><td><button class="btn" onclick="startEditProduct('${p.id}')">تعديل</button> <button class="btn btn-danger" onclick="deleteProduct('${p.id}')">حذف</button></td></tr>`).join('') +
+    '</tbody></table>';
+}
+
+async function loadAdminData(){
+  const [{ data: users }, { data: products }] = await Promise.all([
+    supabase.from('users').select('*').order('created_at',{ascending:false}),
+    supabase.from('products').select('*').order('created_at',{ascending:false})
+  ]);
+  const usersDiv = document.getElementById('adminUsersList');
+  usersDiv.innerHTML = users && users.length ? '<table class="table"><thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>تاريخ</th><th>إجراءات</th></tr></thead><tbody>' +
+    users.map(u=>`<tr><td>${escapeHtml(u.name)}</td><td>${escapeHtml(u.email)}</td><td>${u.role}</td><td>${new Date(u.created_at).toLocaleDateString()}</td><td>${u.id !== currentUser.id ? `<button class="btn btn-danger" onclick="adminDeleteUser('${u.id}')">حذف</button>` : '-'}</td></tr>`).join('') +
+    '</tbody></table>' : '<p class="muted">لا يوجد مستخدمين</p>';
+
+  const prodDiv = document.getElementById('adminProductsList');
+  prodDiv.innerHTML = products && products.length ? '<table class="table"><thead><tr><th>المنتج</th><th>السعر</th><th>تاريخ</th><th>إجراءات</th></tr></thead><tbody>' +
+    products.map(p=>`<tr><td>${escapeHtml(p.title)}</td><td>${Number(p.price).toFixed(2)}</td><td>${new Date(p.created_at).toLocaleDateString()}</td><td><button class="btn" onclick="startEditProduct('${p.id}')">تعديل</button> <button class="btn btn-danger" onclick="deleteProduct('${p.id}')">حذف</button></td></tr>`).join('') +
+    '</tbody></table>' : '<p class="muted">لا توجد منتجات</p>';
+}
+
+async function adminDeleteUser(id){
+  if(!confirm('حذف المستخدم؟')) return;
+  const { error } = await supabase.from('users').delete().eq('id', id);
+  if (error){ console.error(error); alert('خطأ'); return; }
+  alert('تم الحذف'); await refreshAll();
+}
+
+async function refreshAll(){
+  await loadProducts();
+  if(currentUser && currentUser.role==='seller') await loadSellerProducts();
+  if(currentUser && currentUser.role==='admin') await loadAdminData();
+  if(currentUser) await loadCartFromDB();
+}
+
+window.addEventListener('load', async ()=>{
+  loadUserFromStorage();
+  await refreshAll();
+});
+
+</script>
+</body>
+</html>
